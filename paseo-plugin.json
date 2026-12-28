@@ -1,0 +1,19 @@
+{
+  "id": "paseo-large-download",
+  "name": "Large Download",
+  "description": "Download large workspace files through Paseo with progress, pause and resume.",
+  "media": [
+    "assets/download-en.png"
+  ],
+  "translations": {
+    "ja": {
+      "description": "Paseoの接続で大きなファイルをダウンロードできます。進捗表示と一時停止・再開に対応しています。",
+      "media": [
+        "assets/download-ja.png"
+      ]
+    }
+  },
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}

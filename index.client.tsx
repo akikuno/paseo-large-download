@@ -1,0 +1,73 @@
+import { Platform } from "react-native";
+import { DownloadContext } from "./client/download-card";
+import { Downloads } from "./client/queue";
+import { nativeSink } from "./client/native";
+import { bindExplorer, webSink } from "./client/web";
+import { readRpc, sizeRpc } from "./shared/rpc";
+import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { FilePanel } from "./client/file-panel";
+import { FilesPanel } from "./client/files-panel";
+import { messages } from "./client/messages";
+
+// Binary formats only. Claiming a text format would make Paseo ask how to open it.
+const extensions = [
+  ..."zip gz tgz bz2 tbz2 xz txz zst 7z rar tar lz4".split(" "),
+  ..."bam bai cram crai bcf bw bigwig bb bigbed 2bit sra".split(" "),
+  ..."h5 hdf5 h5ad h5mu loom rds rda rdata npy npz pkl parquet feather arrow".split(" "),
+  ..."safetensors ckpt pt pth onnx gguf db sqlite sqlite3".split(" "),
+  ..."czi nd2 lif oib oif ims".split(" "),
+  ..."iso dmg exe msi apk img".split(" "),
+];
+
+export default function contribute(client: PluginClientContext) {
+  const queue = new Downloads(
+    ({name, workspaceId, path}, deferred) => {
+      const safe = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^\.+$/, "_") || "download";
+      return Platform.OS === "web" ? webSink(safe, JSON.stringify([workspaceId, path]), deferred) : nativeSink(safe);
+    },
+    ({workspaceId, path}) => (offset, version) => client.rpc(readRpc, {workspaceId, path, offset, version}),
+    Platform.OS === "web" ? 2 : 1,
+  );
+  client.addFilePanel({
+    id: "file",
+    title: messages.message("title"),
+    icon: "Download",
+    files: { extensions },
+    Component: props => <DownloadContext.Provider value={queue}><FilePanel {...props} /></DownloadContext.Provider>,
+  });
+  client.addWorkspacePanel({
+    id: "files",
+    title: messages.message("title"),
+    icon: "Download",
+    locations: ["workspace", "explorer"],
+    Component: props => <DownloadContext.Provider value={queue}><FilesPanel {...props} /></DownloadContext.Provider>,
+  });
+  client.addCommandCenterItem({
+    id: "open-files",
+    title: messages.message("title"),
+    icon: "Download",
+    keywords: ["download", "large", "file", "save", "ダウンロード", "保存", "大容量"],
+    context: "workspace",
+    onSelect({ workspaceLayout }) {
+      workspaceLayout.open({ panelId: "files" });
+    },
+  });
+  let stopped = false;
+  let unbind = () => {};
+  // Resolve this installation's host once, before listening on the shared window.
+  if (Platform.OS === "web") void client.paseo.hosts.list().then(({self}) => {
+    if (stopped) return;
+    unbind = bindExplorer(
+      self.serverId,
+      async (workspaceId, path) => {
+        const { size } = await client.rpc(sizeRpc, { workspaceId, path });
+        return size;
+      },
+      file => {
+        client.workspaceLayout(file.workspaceId).open({ panelId: "files" });
+        queue.start(file);
+      },
+    );
+  }).catch(() => { /* Manual panels remain available on older hosts. */ });
+  return () => { stopped = true; unbind(); queue.dispose(); };
+}

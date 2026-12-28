@@ -1,0 +1,13 @@
+# Large Download
+
+Save a large workspace file through your existing Paseo connection. Open **Large Download** in the Command Center, filter by file or folder name, select a file and choose **Download**. You can also open supported archives and binary files directly in the file explorer.
+
+On desktop and web, right-click a file in Paseo’s Explorer and choose **Download**. Large Download handles files above 64 MB and can also handle a click while the size is still being checked. Smaller files with a known size use Paseo’s built-in download. The menu integration depends on Explorer’s row identifiers and drag metadata in Paseo 0.22.4. If the app changes these or the file cannot be identified, open **Large Download** from the Command Center.
+
+Start another file while one is transferring. Up to two files run at once per host on desktop and web. Additional files wait in order. Mobile transfers run one at a time. Switching tabs or closing the panel keeps transfers running. Reopen **Large Download** to see progress, pause, resume or cancel an individual file. Paused transfers keep their slots. The queue itself does not survive an app reload.
+
+Requires Paseo 0.22.4 or later. No additional network service, account or port is needed. On Windows, macOS and Linux, the Paseo desktop app starts its standard download after the transfer. In web browsers with a save picker, choose the destination first. The desktop app and other browsers assemble a download in browser storage or memory, which limits maximum size. On compatible mobile apps the file goes to the app cache and opens the system share sheet. Choose a destination there. The OS may retain the cached copy.
+
+Pause and resume work in the same panel, including after a failed read. On desktop and browsers without a save picker, completed batches are also stored temporarily in local IndexedDB when available. After a reload, open the same file and choose **Download** again. Paseo checks the file version before reusing the saved bytes. Cancel or successful handoff clears this transfer’s batches. Abandoned batches older than 24 hours are removed on the next cache load. Private browsing, storage limits, a changed file, and clearing app data can require starting over. Keep the panel open on mobile or when using a browser save picker. Transfer completion indicates handoff to the browser or share sheet, which may still require your confirmation.
+
+The plugin lists workspace file names and sizes, and reads the selected file in chunks over Paseo RPC. It creates no public links. The list shows up to 100 matches by size, skips .git and node_modules, and may be incomplete in very large workspaces.
