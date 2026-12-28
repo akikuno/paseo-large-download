@@ -1,5 +1,11 @@
 # Large Download
 
+Right-click a folder and choose **Download as ZIP**. If the menu is unavailable, for example when ancestors are off screen, search in **Large Download → Folders**. The archive preserves the selected folder, subfolders, empty folders and hidden files (including .git and .env). Symlinks and junctions are skipped.
+
+The host needs enough temporary space for an uncompressed ZIP. Cancel during preparation or pause once transfer starts. The temporary ZIP is removed on completion or cancellation and expires after about 30 minutes without reads.
+
+The host checks free space before writing and during transfer to temporary storage, allowing a 16 MiB reserve. A folder can contain up to 200,000 entries. Unsupported names (including colons and backslashes), inaccessible files or changes while reading can interrupt ZIP creation. Dates reported by Node.js as earlier than 1970 are stored as January 1, 1970. Windows may report such dates as future dates, so the original timestamps may be lost. If the host crashes, a temporary paseo-zip-* directory can remain. After expiry, retrying can reuse browser checkpoints if the new ZIP is byte-for-byte identical.
+
 Save a large workspace file through your existing Paseo connection. Open **Large Download** in the Command Center, filter by file or folder name, select a file and choose **Download**. You can also open supported archives and binary files directly in the file explorer.
 
 On desktop and web, right-click a file in Paseo’s Explorer and choose **Download**. Large Download handles files above 64 MB and can also handle a click while the size is still being checked. Smaller files with a known size use Paseo’s built-in download. The menu integration depends on Explorer’s row identifiers and drag metadata in Paseo 0.22.4. If the app changes these or the file cannot be identified, open **Large Download** from the Command Center.

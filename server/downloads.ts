@@ -5,7 +5,7 @@ import { DownloadError } from "./errors.ts";
 
 // 1 MiB after base64 encoding. No file handles retained across requests.
 const CHUNK = 768 * 1024;
-function identity(s: BigIntStats) {
+export function identity(s: BigIntStats) {
   return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join("-");
 }
 

@@ -1,8 +1,8 @@
 import { Transfer, type Progress, type Sink } from "./transfer.ts";
 
-export type Target = { workspaceId: string; path: string; name: string; size: number };
+export type Target = { workspaceId: string; path: string; name: string; size: number; folder?: boolean };
 export type Item = Target & { progress: Progress; job?: Transfer };
-type Read = Parameters<Transfer["run"]>[1];
+type Read = Parameters<Transfer["run"]>[1] & { dispose?: () => void };
 
 export class Downloads {
   private rows: Item[] = [];
@@ -46,10 +46,12 @@ export class Downloads {
       const job = new Transfer();
       row.job = job;
       this.running++;
-      void job.run(() => this.open(row, deferred), this.reader(row), progress => {
+      const read = this.reader(row);
+      void job.run(() => this.open(row, deferred), read, progress => {
         row.progress = progress;
         this.notify();
       }, row.size).finally(() => {
+        read.dispose?.();
         row.job = undefined;
         this.running--;
         if (row.progress.phase === "idle") this.remove(row);

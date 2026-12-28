@@ -1,6 +1,6 @@
 import { type PluginWorkspacePanelProps, useRpc, useTranslation } from "@getpaseo/plugin/client";
 import { FlatList, Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { filesRpc } from "../shared/rpc";
@@ -11,6 +11,7 @@ import { messages } from "./messages";
 export function FilesPanel({ theme, layout, workspaceId }: PluginWorkspacePanelProps) {
   const { t } = useTranslation(messages);
   const list = useRpc(filesRpc);
+  const [folders, setFolders] = useState(false);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<{ path: string; size: number } | null>(null);
@@ -24,13 +25,13 @@ export function FilesPanel({ theme, layout, workspaceId }: PluginWorkspacePanelP
   }, [text]);
 
   const files = useQuery({
-    queryKey: ["files", workspaceId, query],
+    queryKey: ["files", workspaceId, query, folders],
     queryFn: () => {
-      const input = { workspaceId, query, refresh: refresh.current };
+      const input = { workspaceId, query, folders, refresh: refresh.current };
       refresh.current = false;
       return list(input);
     },
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, old) => old?.queryKey[3] === folders && old.queryKey[1] === workspaceId ? prev : undefined,
   });
   const muted = { color: colors.foregroundMuted, fontSize: fontSize?.sm ?? 13 };
 
@@ -53,7 +54,8 @@ export function FilesPanel({ theme, layout, workspaceId }: PluginWorkspacePanelP
           theme={theme}
           workspaceId={workspaceId}
           path={selected.path}
-          name={selected.path.split("/").pop() ?? selected.path}
+          folder={folders}
+          name={(selected.path.split("/").pop() ?? selected.path) + (folders ? ".zip" : "")}
           size={selected.size}
         />
       </ScrollView>
@@ -63,6 +65,10 @@ export function FilesPanel({ theme, layout, workspaceId }: PluginWorkspacePanelP
   const data = files.data;
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
+      <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: padding, paddingTop: padding }}>
+        <Button theme={theme} label={t("files")} primary={!folders} onPress={() => setFolders(false)} />
+        <Button theme={theme} label={t("folders")} primary={folders} onPress={() => setFolders(true)} />
+      </View>
       <View style={{ flexDirection: "row", gap: 8, padding }}>
         <TextInput
           accessibilityLabel={t("search")}
@@ -153,7 +159,7 @@ export function FilesPanel({ theme, layout, workspaceId }: PluginWorkspacePanelP
                   </Text>
                 ) : null}
               </View>
-              <Text style={muted}>{formatSize(item.size)}</Text>
+              <Text style={muted}>{folders ? "ZIP" : formatSize(item.size)}</Text>
             </Pressable>
           );
         }}

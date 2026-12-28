@@ -146,7 +146,7 @@ export class Transfer {
       if (!sink && (e as Error)?.name === "AbortError") result = "idle";
       if ((e as Error)?.message === "unsupported") result = "unsupported";
     } finally {
-      await sink?.abort(this.keep).catch(() => {});
+      await sink?.abort(this.keep || (!this.stopped && result === "zipExpired")).catch(() => {});
       show(this.stopped ? "idle" : result);
     }
   }

@@ -3,7 +3,7 @@ import { DownloadContext } from "./client/download-card";
 import { Downloads } from "./client/queue";
 import { nativeSink } from "./client/native";
 import { bindExplorer, webSink } from "./client/web";
-import { readRpc, sizeRpc } from "./shared/rpc";
+import { archiveRpc, readRpc, sizeRpc } from "./shared/rpc";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { FilePanel } from "./client/file-panel";
 import { FilesPanel } from "./client/files-panel";
@@ -25,7 +25,27 @@ export default function contribute(client: PluginClientContext) {
       const safe = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^\.+$/, "_") || "download";
       return Platform.OS === "web" ? webSink(safe, JSON.stringify([workspaceId, path]), deferred) : nativeSink(safe);
     },
-    ({workspaceId, path}) => (offset, version) => client.rpc(readRpc, {workspaceId, path, offset, version}),
+    ({workspaceId, path, folder}) => {
+      if (!folder) return (offset, version) => client.rpc(readRpc, {workspaceId, path, offset, version});
+      const source = {workspaceId, path};
+      let id: string | undefined;
+      let ready = false, closed = false;
+      const release = () => {
+        if (id) void client.rpc(archiveRpc, {...source, id, cancel: true}).catch(() => {});
+      };
+      return Object.assign(async (offset: number, version: string | null) => {
+        while (!ready && !closed) {
+          const state = await client.rpc(archiveRpc, {...source, id});
+          if (state.error) return {error: state.error};
+          id = state.id;
+          if (closed) { release(); break; }
+          ready = state.ready;
+          if (!ready) await new Promise(resolve => setTimeout(resolve, 350));
+        }
+        if (closed) return {error: "zipExpired" as const};
+        return client.rpc(readRpc, {...source, archive: id, offset, version});
+      }, {dispose() { closed = true; release(); }});
+    },
     Platform.OS === "web" ? 2 : 1,
   );
   client.addFilePanel({

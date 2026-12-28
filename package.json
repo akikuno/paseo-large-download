@@ -1,7 +1,7 @@
 {
   "name": "paseo-large-download",
-  "version": "0.3.1",
-  "description": "Download large workspace files through Paseo with progress, pause and resume.",
+  "version": "0.4.0",
+  "description": "Download large files and folders as ZIP archives through Paseo with progress, pause and resume.",
   "license": "MIT",
   "files": [
     "paseo-plugin.json",

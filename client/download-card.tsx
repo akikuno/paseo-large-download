@@ -66,12 +66,14 @@ export function DownloadCard({
   path,
   name,
   size,
+  folder = false,
 }: Themed & {
   workspaceId: string;
   path: string;
   name: string;
   size: number;
   version?: string;
+  folder?: boolean;
 }) {
   const { t } = useTranslation(messages);
   const { colors, fontSize } = theme;
@@ -80,8 +82,9 @@ export function DownloadCard({
   const relative = relativePath(directory, path);
   const current = rows.find(r => r.workspaceId === workspaceId && r.path === relative);
   const link = current?.progress ?? { phase: "idle", sent: 0, size };
-  const start = () => queue.start({ workspaceId, path: relative, name, size });
+  const start = () => queue.start({ workspaceId, path: relative, name, size, folder });
   const phase = link.phase;
+  const zipping = folder && phase === "downloading" && !link.size;
   const waiting = phase === "paused" || phase === "offline";
   const busy = phase === "queued" || waiting || phase === "downloading" || phase === "saving" || phase === "preparing";
   const done = phase === "done";
@@ -92,7 +95,7 @@ export function DownloadCard({
   return (
     <View style={{ width: "100%", maxWidth: 460, gap: 16, alignSelf: "center" }}>
       <View style={{ alignItems: "center", gap: 8 }}>
-        <Icon name="FileDown" size={36} color={colors.foregroundMuted} />
+        <Icon name={folder ? "Folder" : "FileDown"} size={36} color={colors.foregroundMuted} />
         <Text
           selectable
           style={{
@@ -104,7 +107,7 @@ export function DownloadCard({
         >
           {name}
         </Text>
-        <Text style={muted}>{formatSize(started ? link.size : size)}</Text>
+        <Text style={muted}>{folder && !link.size ? "ZIP" : formatSize(started ? link.size : size)}</Text>
       </View>
 
       {started ? (
@@ -134,14 +137,14 @@ export function DownloadCard({
             <Text style={muted}>{progress}%</Text>
           </View>
           <Text accessibilityLiveRegion="polite" style={muted}>
-            {t(done && usesBrowserDownload() ? "handedOff" : phase)}
+            {t(zipping ? "zipping" : done && usesBrowserDownload() ? "handedOff" : phase)}
           </Text>
         </View>
       ) : null}
       {!started && phase !== "idle" ? <Text style={muted}>{t(phase)}</Text> : null}
       {busy ? (
         <>
-          {waiting || phase === "downloading" ? (
+          {waiting || (phase === "downloading" && !zipping) ? (
             <Button theme={theme} primary icon={waiting ? "Play" : "Pause"}
               label={t(waiting ? "resume" : "pause")}
               onPress={() => waiting ? current?.job?.resume() : current?.job?.pause()} />
@@ -152,10 +155,10 @@ export function DownloadCard({
         </>
       ) : (
         <Button theme={theme} primary icon="Download"
-          label={t(done ? "again" : phase === "idle" ? "download" : "retry")} onPress={start} />
+          label={t(done ? "again" : phase === "idle" ? (folder ? "folderZip" : "download") : "retry")} onPress={start} />
       )}
       <Transfers theme={theme} workspaceId={workspaceId} except={relative} />
-      <Text style={{ ...muted, textAlign: "center" }}>{t(usesBrowserDownload() ? "desktopHint" : "hint")}</Text>
+      <Text style={{ ...muted, textAlign: "center" }}>{t(folder ? "zipHint" : usesBrowserDownload() ? "desktopHint" : "hint")}</Text>
     </View>
   );
 }
@@ -178,17 +181,18 @@ export function Transfers({theme, workspaceId, except}: Themed & { workspaceId: 
     {items.map(row => {
       const {phase, sent, size} = row.progress;
       const waiting = phase === "paused" || phase === "offline";
+      const zipping = row.folder && phase === "downloading" && !size;
       const active = !!row.job || phase === "queued";
       return <View key={row.path} style={{gap: 5, padding: 10, backgroundColor: colors.surface2, borderRadius: 10}}>
-        <Text numberOfLines={1} ellipsizeMode="middle" style={{color: colors.foreground, fontWeight: "600"}}>{row.path}</Text>
+        <Text numberOfLines={1} ellipsizeMode="middle" style={{color: colors.foreground, fontWeight: "600"}}>{row.path}{row.folder ? " → ZIP" : ""}</Text>
         <View style={{height: 4, backgroundColor: colors.surface0, borderRadius: 2}}>
           <View style={{height: 4, backgroundColor: colors.foreground, width: (size ? percent(sent,size) : 0) + "%" as `${number}%`}} />
         </View>
         <View style={{flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4}}>
           <Text style={{flexGrow: 1, color: colors.foregroundMuted, fontSize: 12}}>
-            {phase !== "idle" ? t(phase) : ""} · {formatSize(sent)} / {formatSize(size)}
+            {phase !== "idle" ? t(zipping ? "zipping" : phase) : ""}{size ? " · " + formatSize(sent) + " / " + formatSize(size) : ""}
           </Text>
-          {waiting || phase === "downloading" ?
+          {waiting || (phase === "downloading" && !zipping) ?
             <Button theme={theme} label={t(waiting ? "resume" : "pause")}
               onPress={() => waiting ? row.job?.resume() : row.job?.pause()} /> : null}
           {!active && phase !== "done" ? <Button theme={theme} label={t("retry")} onPress={() => queue.start(row)} /> : null}

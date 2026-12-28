@@ -44,16 +44,18 @@ export async function resolveFile(root: string, path: string) {
 
 interface Scan {
   files: { path: string; size: number }[];
+  folders: { path: string; size: number }[];
   truncated: boolean;
 }
 
 export async function scan(root: string): Promise<Scan> {
   const files: Scan["files"] = [];
+  const directories: Scan["folders"] = [];
   const pending = [root];
   const deadline = Date.now() + SCAN_MS;
   let seen = 0;
   while (pending.length > 0) {
-    if (seen > MAX_ENTRIES || Date.now() > deadline) return { files: sort(files), truncated: true };
+    if (seen > MAX_ENTRIES || Date.now() > deadline) return { files: sort(files), folders: sort(directories), truncated: true };
     const folders = pending.splice(0, 16);
     await Promise.all(
       folders.map(async (folder) => {
@@ -63,7 +65,10 @@ export async function scan(root: string): Promise<Scan> {
           entries.map(async (entry) => {
             const path = join(folder, entry.name);
             if (entry.isDirectory()) {
-              if (!SKIPPED.has(entry.name)) pending.push(path);
+              if (!SKIPPED.has(entry.name)) {
+                pending.push(path);
+                directories.push({path: relative(root, path).split(sep).join("/"), size: 0});
+              }
             } else if (entry.isFile()) {
               const info = await lstat(path).catch(() => null);
               if (info) files.push({ path: relative(root, path).split(sep).join("/"), size: info.size });
@@ -73,7 +78,7 @@ export async function scan(root: string): Promise<Scan> {
       }),
     );
   }
-  return { files: sort(files), truncated: false };
+  return { files: sort(files), folders: sort(directories), truncated: false };
 }
 
 function sort(files: Scan["files"]) {
@@ -82,14 +87,16 @@ function sort(files: Scan["files"]) {
 
 const scans = new Map<string, { at: number; result: Promise<Scan> }>();
 
-export async function listFiles(root: string, query: string, refresh: boolean) {
+export async function listFiles(root: string, query: string, refresh: boolean, folders = false) {
   for (const [key, value] of scans) if (Date.now() - value.at > CACHE_MS) scans.delete(key);
   let cached = scans.get(root);
   if (!cached || refresh) {
     cached = { at: Date.now(), result: scan(root) };
     scans.set(root, cached);
   }
-  const { files, truncated } = await cached.result;
+  const result = await cached.result;
+  const {truncated} = result;
+  const files = folders ? result.folders : result.files;
   const terms = query.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
   const matches = files.filter(({ path }) => {
     const text = path.normalize("NFKC").toLowerCase();

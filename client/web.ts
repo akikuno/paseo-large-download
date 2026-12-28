@@ -180,6 +180,14 @@ async function openCache(key: string) {
 }
 
 type RowElement = {
+  querySelectorAll(selector: string): {length: number};
+  cloneNode(deep: boolean): RowElement;
+  after(element: RowElement): void;
+  remove(): void;
+  setAttribute(key: string, value: string): void;
+  title: string;
+  style: {backgroundColor: string};
+  addEventListener(name: string, listener: (event: MenuEvent & {key?: string}) => void): void;
   closest(selector: string): RowElement | null;
   querySelector(selector: string): RowElement | null;
   dispatchEvent(event: unknown): boolean;
@@ -194,7 +202,9 @@ type MenuEvent = {
   stopImmediatePropagation(): void;
 };
 type Explorer = {
+  location?: {pathname: string};
   document: {
+    querySelector(selector: string): RowElement | null;
     addEventListener(name: string, fn: (e: MenuEvent) => void, capture: boolean): void;
     removeEventListener(name: string, fn: (e: MenuEvent) => void, capture: boolean): void;
   };
@@ -225,8 +235,81 @@ export function bindExplorer(
     return {workspaceId: workspaceId as string, path: attachment.path as string};
   }
   let generation = 0;
+  let added: RowElement | undefined;
+  // Folders have no drag payload. Require a complete visible ancestor chain.
+  function folderTarget(row: RowElement, id: string) {
+    const route = host.location?.pathname.match(/^\/h\/([^/]+)\/workspace\/([^/]+)/);
+    const tree = row.closest('[data-testid="file-explorer-tree-scroll"]');
+    if (!tree || !route || decodeURIComponent(route[1]) !== hostId || !row.isConnected) return;
+    const deck = row.closest('[data-testid^="workspace-deck-entry-"]');
+    if (deck && deck.dataset.testid !== "workspace-deck-entry-" + hostId + ":" + decodeURIComponent(route[2])) return;
+    const parts: string[] = [];
+    let depth = row.querySelectorAll('[data-testid="tree-indent-guide"]').length;
+    for (let i = Number(id.split("-").pop()); i >= 0; i--) {
+      const key = "file-explorer-row-" + i;
+      const item = tree.querySelector('[data-testid="' + key + '"]');
+      if (!item || (!parts.length && item !== row)) return;
+      const level = item.querySelectorAll('[data-testid="tree-indent-guide"]').length;
+      if (level > depth) continue;
+      if (level !== depth || !item.querySelector('[draggable="false"]') ||
+          !item.querySelector(".lucide-chevron-down, .lucide-chevron-right")) return;
+      const name = item.querySelector('[data-testid="' + key + '-name"]')?.textContent;
+      if (!name || /[\\/]/.test(name) || name === "." || name === "..") return;
+      parts.unshift(name);
+      if (depth === 0) return {workspaceId: decodeURIComponent(route[2]), path: parts.join("/"),
+        name: parts[parts.length - 1] + ".zip", size: 0, folder: true};
+      depth--;
+    }
+  }
+  function folderMenu(row: RowElement, id: string, request: number) {
+    const file = folderTarget(row, id);
+    if (!file) return;
+    function attach(tries: number) {
+      if (request !== generation || !row.isConnected || !file) return;
+      const menu = host.document.querySelector('[data-testid="' + id + '-context-menu"]');
+      const source = menu?.querySelector('[data-testid="' + id + '-copy-relative-path"]');
+      if (!source) {
+        if (tries) setTimeout(() => attach(tries - 1), 40);
+        return;
+      }
+      const action = source.cloneNode(true);
+      const label = action.querySelector('[dir="auto"]');
+      if (!label) return;
+      action.dataset.testid = id + "-zip-download";
+      action.title = file.path;
+      label.textContent = source.textContent?.includes("コピー") ? "ZIPでダウンロード" : "Download as ZIP";
+      const icon = action.querySelector("svg");
+      if (icon) {
+        const path = icon.querySelector("path");
+        if (path) {
+          icon.querySelector("rect")?.remove();
+          path.setAttribute("d", "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5");
+        } else icon.remove();
+      }
+      action.addEventListener("mouseenter", () => { action.style.backgroundColor = "rgba(128,128,128,0.2)"; });
+      action.addEventListener("mouseleave", () => { action.style.backgroundColor = ""; });
+      function run(e: MenuEvent & {key?: string}) {
+        if (!e.isTrusted || (e.key && e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (request !== generation || !action.isConnected) return;
+        const current = folderTarget(row, id);
+        if (!current || current.path !== file?.path || current.workspaceId !== file.workspaceId) return;
+        generation++;
+        source?.dispatchEvent(new host.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+        start(current);
+      }
+      action.addEventListener("click", run);
+      action.addEventListener("keydown", run);
+      source.after(action);
+      added = action;
+    }
+    setTimeout(() => attach(15), 30);
+  }
   function context(event: MenuEvent) {
     selected = undefined;
+    added?.remove();
+    added = undefined;
     const request = ++generation;
     if (!event.isTrusted) return;
     const row = event.target?.closest?.('[data-testid^="file-explorer-row-"],[data-testid^="file-filter-row-"]');
@@ -236,7 +319,10 @@ export function bindExplorer(
     if (!root) return;
     try {
       const hit = target(root);
-      if (!hit) return;
+      if (!hit) {
+        if (id.startsWith("file-explorer-row-")) folderMenu(root, id, request);
+        return;
+      }
       const {workspaceId, path} = hit;
       const name = path.split("/").pop();
       if (!name || root.querySelector('[data-testid="' + id + '-name"]')?.textContent !== name) return;
@@ -271,6 +357,7 @@ export function bindExplorer(
   return () => {
     generation++;
     selected = undefined;
+    added?.remove();
     host.document.removeEventListener("contextmenu", context, true);
     host.document.removeEventListener("click", click, true);
   };

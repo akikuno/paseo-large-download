@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-Download files larger than 64 MB over your existing Paseo connection. No additional service or public link is required.
+Download folders as ZIP archives and files larger than 64 MB over your existing Paseo connection. No additional service or public link is required.
 
 ![A paused transfer in Paseo](assets/download-en.png)
 
@@ -14,7 +14,7 @@ Enable plugins in Paseo 0.22.4 or later, then run
 paseo plugin install github:akikuno/paseo-large-download
 ```
 
-Allow Large Download in the app. Open **Large Download** from the Command Center or right-click a file in Explorer and choose **Download**.
+Allow Large Download in the app. Open **Large Download** from the Command Center or right-click a file in Explorer and choose **Download**. For folders, right-click and choose **Download as ZIP** or use **Large Download → Folders**. Hidden files are included.
 
 [Usage, storage and limits](OVERVIEW.md) · [MIT license](LICENSE)
 

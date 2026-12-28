@@ -108,3 +108,50 @@ test("recycled rows with the same basename cannot start the previous file", asyn
   stop();
   assert.deepEqual(handlers, {});
 });
+
+test("folder menu rechecks the parent chain and rejects a recycled path", () => {
+  const events = {}, actions = {}, started = [];
+  let parent = "first";
+  const action = {
+    dataset: {}, isConnected: true, style: {},
+    querySelector: selector => selector === '[dir="auto"]' ? {} : null,
+    addEventListener(type, fn) { actions[type] = fn; },
+    remove() {},
+  };
+  const template = { cloneNode: () => action, after() {}, dispatchEvent() {} };
+  const api = load({
+    document: {
+      addEventListener(type, fn) { events[type] = fn; },
+      removeEventListener(type) { delete events[type]; },
+      querySelector: () => ({querySelector: () => template}),
+    },
+    location: {pathname: "/h/host/workspace/w"},
+    setTimeout(fn) { fn(); },
+    DataTransfer: class {}, DragEvent: class {}, KeyboardEvent: class {},
+  });
+  const rows = [0,1].map(i => ({
+    dataset: {testid: "file-explorer-row-" + i}, isConnected: true,
+    closest(s) {
+      if (s.includes("tree-scroll")) return tree;
+      if (s.includes("deck-entry")) return null;
+      return this;
+    },
+    querySelectorAll: () => ({length:i}),
+    querySelector(s) {
+      if (s === '[draggable="true"]') return null;
+      if (s.includes("-name")) return {textContent:i ? "same" : parent};
+      return {};
+    },
+  }));
+  const tree = {querySelector: s => rows.find(row => s.includes(row.dataset.testid))};
+  const event = {isTrusted:true, target:rows[1], preventDefault(){}, stopImmediatePropagation(){}};
+  const stop = api.bindExplorer("host", async () => null, f => started.push([f.path, f.name, f.folder]));
+  events.contextmenu(event);
+  parent = "other";
+  actions.click(event);
+  assert.deepEqual(started, []);
+  events.contextmenu(event);
+  actions.click(event);
+  assert.deepEqual(started, [["other/same", "same.zip", true]]);
+  stop();
+});
