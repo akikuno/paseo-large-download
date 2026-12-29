@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
-import { DownloadContext } from "./client/download-card";
+import { DownloadCard, DownloadContext } from "./client/download-card";
+import type { PluginTheme } from "@getpaseo/plugin";
 import { Downloads } from "./client/queue";
 import { nativeSink } from "./client/native";
 import { bindExplorer, webSink } from "./client/web";
@@ -74,9 +75,23 @@ export default function contribute(client: PluginClientContext) {
   });
   let stopped = false;
   let unbind = () => {};
+  let unregister = () => {};
   // Resolve this installation's host once, before listening on the shared window.
-  if (Platform.OS === "web") void client.paseo.hosts.list().then(({self}) => {
+  void client.paseo.hosts.list().then(({self}) => {
     if (stopped) return;
+    // Share the existing queue and its workspace checks with embedded file panels.
+    const key = Symbol.for("paseo-large-download.embed");
+    const registry = globalThis as unknown as Record<symbol, Set<unknown>>;
+    const entries = registry[key] ??= new Set();
+    const entry = {
+      hostId: self.serverId,
+      size: async (workspaceId: string, path: string) => (await client.rpc(sizeRpc, {workspaceId, path})).size,
+      Card: (props: {theme: PluginTheme; workspaceId: string; path: string; name: string; size: number}) =>
+        <DownloadContext.Provider value={queue}><DownloadCard {...props} /></DownloadContext.Provider>,
+    };
+    entries.add(entry);
+    unregister = () => { entries.delete(entry); };
+    if (Platform.OS !== "web") return;
     unbind = bindExplorer(
       self.serverId,
       async (workspaceId, path) => {
@@ -89,5 +104,5 @@ export default function contribute(client: PluginClientContext) {
       },
     );
   }).catch(() => { /* Manual panels remain available on older hosts. */ });
-  return () => { stopped = true; unbind(); queue.dispose(); };
+  return () => { stopped = true; unregister(); unbind(); queue.dispose(); };
 }
