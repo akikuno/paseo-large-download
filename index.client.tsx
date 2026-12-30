@@ -85,6 +85,8 @@ export default function contribute(client: PluginClientContext) {
     const entries = registry[key] ??= new Set();
     const entry = {
       hostId: self.serverId,
+      // Lets an embedding plugin start a transfer and follow it without showing the card.
+      queue,
       size: async (workspaceId: string, path: string) => (await client.rpc(sizeRpc, {workspaceId, path})).size,
       Card: (props: {theme: PluginTheme; workspaceId: string; path: string; name: string; size: number}) =>
         <DownloadContext.Provider value={queue}><DownloadCard {...props} /></DownloadContext.Provider>,
