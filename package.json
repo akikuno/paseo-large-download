@@ -1,6 +1,6 @@
 {
   "name": "paseo-large-download",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Download large files and folders as ZIP archives through Paseo with progress, pause and resume.",
   "license": "MIT",
   "files": [

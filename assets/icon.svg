@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Large Download</title>
+  <defs>
+    <linearGradient id="indigo" x2="0" y2="1">
+      <stop stop-color="#5742E6"/>
+      <stop offset="1" stop-color="#3621A4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#indigo)"/>
+  <path fill="#FFFEFA" d="M176 216V98Q176 66 208 66H266L336 136V216H384C399 216 406 234 395 245L273 359Q256 375 239 359L117 245C106 234 113 216 128 216Z"/>
+  <path fill="#87DAFF" d="M266 66L336 136H290Q266 136 266 112Z"/>
+  <path d="M96 328V360A56 56 0 0 0 152 416H360A56 56 0 0 0 416 360V328" fill="none" stroke="#55E4FF" stroke-width="48" stroke-linecap="round"/>
+</svg>

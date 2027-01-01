@@ -1,6 +1,7 @@
 {
   "id": "paseo-large-download",
   "name": "Large Download",
+  "icon": "assets/icon.png",
   "description": "Download large files and folders as ZIP archives through Paseo with progress, pause and resume.",
   "media": [
     "assets/download-en.png"
